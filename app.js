@@ -30,7 +30,7 @@ const SPECIAL_WEEKEND_EVENT = {
     { key: "2026-08-09", label: "Sun, 9 Aug" }
   ]
 };
-const SPECIAL_WEEKEND_UI_ENABLED = false;
+const SPECIAL_WEEKEND_UI_ENABLED = true;
 const $ = (id) => document.getElementById(id);
 const realNow = query.get("mockDate") ? new Date(`${query.get("mockDate")}T12:00:00+05:30`) : new Date();
 const appNow = () => query.get("mockDate") ? realNow : new Date();
