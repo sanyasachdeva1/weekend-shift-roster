@@ -30,6 +30,7 @@ const SPECIAL_WEEKEND_EVENT = {
     { key: "2026-08-09", label: "Sun, 9 Aug" }
   ]
 };
+const SPECIAL_WEEKEND_UI_ENABLED = false;
 const $ = (id) => document.getElementById(id);
 const realNow = query.get("mockDate") ? new Date(`${query.get("mockDate")}T12:00:00+05:30`) : new Date();
 const appNow = () => query.get("mockDate") ? realNow : new Date();
@@ -372,7 +373,7 @@ function formatRosterDate(key) {
   return parseDate(key).toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short" });
 }
 function specialVolunteersVisible() {
-  return appNow() >= SPECIAL_WEEKEND_EVENT.cutoff;
+  return SPECIAL_WEEKEND_UI_ENABLED && appNow() >= SPECIAL_WEEKEND_EVENT.cutoff;
 }
 function specialVolunteerCodesForDate(key) {
   if (!specialVolunteersVisible()) return [];
