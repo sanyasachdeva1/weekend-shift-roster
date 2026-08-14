@@ -22,7 +22,7 @@ Then visit `http://localhost:8000`.
 
 - Opens on next month and shows real date/time in Asia/Kolkata.
 - Each team member can mark weekend dates red (NA) and explicitly save their response.
-- Availability is editable only from 15th 11:00 AM IST until 28th 7:00 PM IST for the following month.
+- Availability is editable from the 15th at 11:00 AM IST until the 28th at 7:00 PM IST for the following month. If the 15th is Saturday or Sunday, opening moves to the following Monday at 11:00 AM IST.
 - After cutoff, the scheduler can automatically generate the next roster.
 - Demo mode can save data in that browser with `localStorage`; production requires Supabase shared storage.
 - Exports JSON snapshots for backup or committing to GitHub.
@@ -54,7 +54,7 @@ Do not put a GitHub personal access token in browser JavaScript. It would be vis
 4. Create a GitHub repository, enable Pages from the default branch, and add repository secrets `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` if you later enable the monthly archive workflow.
 5. The included workflow runs monthly and commits finalized roster plus audit history into month-named files such as `data/history/2026-08-August.json`, with the matching NA proof at `data/history/2026-08-August-na-proof.txt`. The service-role key stays only in GitHub Actions secrets.
 
-The database—not the visitor's laptop—enforces that submissions are accepted only from 15th 11:00 AM IST until 28th 7:00 PM IST for the following month. Direct table access remains revoked; the page writes through limited Supabase RPC functions. Employee availability, swap/cover actions, roster generation and finalization require matching personal/admin codes checked by Supabase.
+The database—not the visitor's laptop—enforces that submissions are accepted only from the 15th at 11:00 AM IST (or the following Monday when the 15th is a weekend) until the 28th at 7:00 PM IST for the following month. Direct table access remains revoked; the page writes through limited Supabase RPC functions. Employee availability, swap/cover actions, roster generation and finalization require matching personal/admin codes checked by Supabase.
 
 ### Identity and change tracking
 

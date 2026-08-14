@@ -19,7 +19,6 @@ const ADMIN_ACCOUNTS = [
 const STORAGE_KEY = query.get("storage") ? `weekend-roster-data-v4-${query.get("storage")}` : query.get("preview") ? `weekend-roster-data-v4-${query.get("preview")}` : "weekend-roster-data-v4";
 const ADMIN_SESSION_KEY = "weekend-roster-admin-session";
 const HISTORICAL_ROSTERS = globalThis.HISTORICAL_ROSTERS || {};
-const SUBMISSION_OPEN_MINUTE = ((15 - 1) * 24 * 60) + (11 * 60);
 const SUBMISSION_CUTOFF_MINUTE = ((28 - 1) * 24 * 60) + (19 * 60);
 const SPECIAL_WEEKEND_EVENT = {
   key: "aug-2026-case-demand",
@@ -81,13 +80,18 @@ function nextRosterMonthKey() {
   return monthKey(new Date(parts.year, parts.month, 1));
 }
 const monthMinute = (parts) => ((parts.day - 1) * 24 * 60) + (parts.hour * 60) + parts.minute;
+function submissionOpenDay(parts) {
+  const weekday = new Date(parts.year, parts.month - 1, 15).getDay();
+  return weekday === 6 ? 17 : weekday === 0 ? 16 : 15;
+}
+const submissionOpenMinute = (parts) => ((submissionOpenDay(parts) - 1) * 24 * 60) + (11 * 60);
 const isCutoffPassed = () => monthMinute(istNowParts(appNow())) >= SUBMISSION_CUTOFF_MINUTE;
 const isShownMonthAfterCutoff = () => monthKey(shownMonth) === nextRosterMonthKey() && isCutoffPassed() && previewMode !== "before";
 const isSubmissionOpen = () => {
   if (sharedMissing) return false;
   const parts = istNowParts(appNow());
   const minute = monthMinute(parts);
-  return demoMode || (minute >= SUBMISSION_OPEN_MINUTE && minute < SUBMISSION_CUTOFF_MINUTE && monthKey(shownMonth) === nextRosterMonthKey());
+  return demoMode || (minute >= submissionOpenMinute(parts) && minute < SUBMISSION_CUTOFF_MINUTE && monthKey(shownMonth) === nextRosterMonthKey());
 };
 
 function emptyState() { return { version: 2, availability: {}, submissions: {}, rosters: {}, swapRequests: [], specialVolunteers: {}, audit: [] }; }
@@ -203,7 +207,9 @@ function renderWindow() {
   $("windowNotice").classList.toggle("closed", !open);
   $("windowNotice").classList.toggle("compact", generatedMode);
   $("windowTitle").textContent = open ? "Not Available Date Collection Is Open" : afterCutoff ? (roster ? "Weekend Roster Is Generated" : "Roster Generation Is Pending") : "Not Available Date Collection Is Closed";
-  const openText = "15th 11:00 AM IST every month";
+  const parts = istNowParts(appNow());
+  const openingDate = new Date(parts.year, parts.month - 1, submissionOpenDay(parts));
+  const openText = `${openingDate.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })} at 11:00 AM IST`;
   $("windowMessage").textContent = open
     ? `Select and save only the dates you are Not Available to work for ${shownMonth.toLocaleDateString("en-IN", { month: "long", year: "numeric" })}. The window closes at 28th 7:00 PM IST.`
     : afterCutoff && roster
@@ -927,7 +933,7 @@ function buildNAProofText(month) {
   const lines = [
     "Weekend Shift Roster - NA Entries Proof",
     `Roster month: ${titleMonth}`,
-    "Submission window: 15th 11:00 AM IST to 28th 7:00 PM IST",
+    "Submission window: 15th 11:00 AM IST (following Monday when the 15th is Saturday/Sunday) to 28th 7:00 PM IST",
     `Exported at: ${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "medium" })} IST`,
     ""
   ];

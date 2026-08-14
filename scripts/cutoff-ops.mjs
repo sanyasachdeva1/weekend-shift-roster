@@ -59,7 +59,7 @@ async function exportNAProof(state) {
   const lines = [
     "Weekend Shift Roster - NA Entries Proof",
     `Roster month: ${monthLabel}`,
-    "Submission window: 15th 11:00 AM IST to 28th 7:00 PM IST",
+    "Submission window: 15th 11:00 AM IST (following Monday when the 15th is Saturday/Sunday) to 28th 7:00 PM IST",
     `Exported at: ${new Date().toISOString()}`,
     ""
   ];

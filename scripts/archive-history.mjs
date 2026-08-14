@@ -26,7 +26,7 @@ const submittedAtByCode = new Map(submissions.map((row) => [row.team_members?.em
 const proofLines = [
   "Weekend Shift Roster - NA Entries Proof",
   `Roster month: ${monthLabel} ${month.slice(0, 4)}`,
-  "Submission window: 15th 11:00 AM IST to 28th 7:00 PM IST",
+  "Submission window: 15th 11:00 AM IST (following Monday when the 15th is Saturday/Sunday) to 28th 7:00 PM IST",
   `Archived at: ${new Date().toISOString()}`,
   ""
 ];
