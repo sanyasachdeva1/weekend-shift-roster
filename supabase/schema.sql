@@ -31,7 +31,7 @@ on conflict(employee_code) do nothing;
 insert into public.team_members(employee_code,coverage_group) values
 ('SIG001','signature'),('SIG002','signature'),('SIG003','signature'),('SIG004','signature')
 on conflict(employee_code) do update set coverage_group=excluded.coverage_group;
-update public.team_members set active=false where employee_code in ('EMP009','EMP012');
+update public.team_members set active=false where employee_code in ('EMP012');
 update public.team_members set full_name='Sanya Sachdeva', coverage_group='basic', active=true where employee_code='EMP001';
 update public.team_members set full_name='Aarushi Garg', coverage_group='basic', active=true where employee_code='EMP002';
 update public.team_members set full_name='Anmol Singh', coverage_group='basic', active=true where employee_code='EMP003';
@@ -40,7 +40,7 @@ update public.team_members set full_name='Goutham Reddy Akula', coverage_group='
 update public.team_members set full_name='Hariprasad Natarajan', coverage_group='basic', active=true where employee_code='EMP006';
 update public.team_members set full_name='Harish Kumar Thirumurugasakthivel', coverage_group='basic', active=true where employee_code='EMP007';
 update public.team_members set full_name='Kishan Ravindranath', coverage_group='basic', active=true where employee_code='EMP008';
-update public.team_members set full_name='Lakshmi R', coverage_group='basic', active=false where employee_code='EMP009';
+update public.team_members set full_name='Lakshmi R', coverage_group='basic', active=true where employee_code='EMP009';
 update public.team_members set full_name='Naveen Kumar M', coverage_group='basic', active=true where employee_code='EMP010';
 update public.team_members set full_name='Phiravin Arulmozhi', coverage_group='basic', active=true where employee_code='EMP011';
 update public.team_members set full_name='Prabu N', coverage_group='basic', active=false where employee_code='EMP012';
@@ -159,6 +159,7 @@ insert into public.employee_access_codes(employee_code,salt,code_hash) values
 ('EMP006','b28113a046b54170','f1547cf00be13b2cc0f88d59e0f0a658dd67aaf4f243eb25556eb6e0f282c38c'),
 ('EMP007','9dd676a49b66f766','74e40b465bf2a54b05522406874df335bfa8858f0209ce918abea6ee7047bf96'),
 ('EMP008','87dd90d274610ba4','bd54a79bb84f760b3d5e32a161b620fa5265a5b6c15be01af52e5eb1cf2a9b0e'),
+('EMP009','bbae8459da0a0653','3fd9c074f7cc162e3094d426ba8efb815fa6a2c668c6ff66233aab994122a82b'),
 ('EMP010','3e055927301a3291','8559a17859ce0f0ce6a26cc83c1e861d038ba1ba0c56cb93f16e530a808356bb'),
 ('EMP011','6aca68d67cfa2fef','7bfc8285adcc97c163b972b1a0ec3f444a989be579aa5d9a517c7d65b5061f88'),
 ('EMP013','935fea6014c6cc40','86cac2c5fb26038af1fc92a957e8177ad3a2b7a60fad9f21538752e5268fa134'),

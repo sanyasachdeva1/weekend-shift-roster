@@ -375,6 +375,27 @@ function activeRoster() {
   const month = activeRosterMonthKey();
   return month ? state.rosters[month] : null;
 }
+function currentRosterPeople() {
+  const roster = activeRoster();
+  if (!roster) return [];
+  const assigned = new Set();
+  (roster.assignments || []).forEach((row) => {
+    (row.assigned || []).forEach((code) => {
+      if (PEOPLE.includes(code)) assigned.add(code);
+    });
+    specialVolunteerCodesForDate(row.date).forEach((code) => {
+      if (PEOPLE.includes(code)) assigned.add(code);
+    });
+  });
+  return sortByDisplayName([...assigned]);
+}
+function syncCurrentRosterPersonOptions() {
+  const select = $("currentPersonSelect");
+  const previous = select.value;
+  const people = currentRosterPeople();
+  setOptions(select, teamOptions(people), "Select your name");
+  select.value = people.includes(previous) ? previous : "";
+}
 function formatRosterDate(key) {
   return parseDate(key).toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short" });
 }
@@ -391,6 +412,7 @@ function specialVolunteerCodesForDate(key) {
 function renderCurrentRoster() {
   const roster = activeRoster();
   const month = activeRosterMonthKey();
+  syncCurrentRosterPersonOptions();
   const selected = selectedCurrentPerson();
   $("currentRosterTitle").textContent = roster ? `${parseDate(`${month}-01`).toLocaleDateString("en-IN", { month: "long", year: "numeric" })} Roster` : "No Current Roster Yet";
   $("currentRosterSubtitle").textContent = roster ? "Select your name to highlight your shifts." : "The current roster will appear here once it is generated.";
@@ -1063,7 +1085,7 @@ async function initializeSharedMode() {
 }
 
 function renderAll() { renderCurrentRoster(); renderCalendar(); renderRoster(); renderSwap(); renderSpecialVolunteers(); renderAdmin(); }
-setOptions($("currentPersonSelect"), teamOptions(sortByDisplayName(PEOPLE)), "Select your name");
+setOptions($("currentPersonSelect"), [], "Select your name");
 setOptions($("personSelect"), teamOptions(sortByDisplayName(PEOPLE)), "Select your name");
 setOptions($("specialVolunteerName"), teamOptions(sortByDisplayName(PEOPLE)), "Select your name");
 resetShownMonthToSubmissionTarget();
