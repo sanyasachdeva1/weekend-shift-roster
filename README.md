@@ -22,12 +22,14 @@ Then visit `http://localhost:8000`.
 
 - Opens on next month and shows real date/time in Asia/Kolkata.
 - Each team member can mark weekend dates red (NA) and explicitly save their response.
+- Signature engineers use a dedicated mode in the same calendar to submit the weekends they can work, while basic engineers continue submitting NA dates.
 - Availability is editable from the 15th at 11:00 AM IST until the 28th at 7:00 PM IST for the following month. If the 15th is Saturday or Sunday, opening moves to the following Monday at 11:00 AM IST.
 - After cutoff, the scheduler can automatically generate the next roster.
 - Demo mode can save data in that browser with `localStorage`; production requires Supabase shared storage.
 - Exports JSON snapshots for backup or committing to GitHub.
 - Exports a simple TXT proof file listing every person's name, NA dates and saved-response timestamp.
 - Generates a draft with 4 basic engineers + 1 signature engineer on Saturday, and 3 basic engineers + 1 signature engineer on Sunday.
+- During generation, signature assignments prefer the submitted signature working dates; if a weekend has no valid signature submission, the engine falls back to best-effort assignment and records a warning.
 - Excludes NA dates initially, avoids consecutive Saturdays where possible, and balances assignments using prior-month history.
 - Alternates each employee's target from actual prior-month load: anyone with 2 or more shifts last month is targeted for 1 this month; everyone else is targeted for 2.
 - If availability causes a shortage, fills the gap by overriding NA for the latest responders first, using their saved response timestamps. Every override is visibly marked and retained in roster history.

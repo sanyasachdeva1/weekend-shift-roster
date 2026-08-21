@@ -63,6 +63,9 @@ select { height: 38px; padding: 0 36px 0 12px; border: 1px solid #b9c6d7; border
 .unlock-status { min-height: 38px; padding: 9px 12px; display: flex; align-items: center; border-radius: 10px; font-size: 12px; font-weight: 850; }
 .unlock-status.locked { border: 1px dashed #b9c6d7; color: #66758b; background: #f8fbff; }
 .unlock-status.ready { border: 1px solid #b9e4cc; color: var(--green); background: #ecf9f2; }
+.mode-notice { min-height: 38px; padding: 9px 12px; display: flex; align-items: center; border-radius: 10px; font-size: 12px; font-weight: 850; }
+.mode-notice.basic { border: 1px solid #d5e1f0; color: #2b4f78; background: #eef5ff; }
+.mode-notice.signature { border: 1px solid #d8c18e; color: #7d5300; background: #fff5dc; }
 .month-switcher { display: flex; align-items: center; gap: 14px; text-align: center; }
 .month-switcher div { display: grid; min-width: 150px; }
 .month-switcher span { color: var(--muted); font-size: 11px; }
@@ -115,6 +118,7 @@ button, .button { min-height: 38px; padding: 0 14px; display: inline-flex; align
 .dot { width: 10px; height: 10px; border-radius: 3px; }
 .dot.available { border: 2px solid #77a3e9; background: white; }
 .dot.na { background: var(--red); }
+.dot.working { background: var(--green); }
 .dot.weekday { background: #e9edf3; }
 .dot.assigned { background: var(--blue); }
 .weekdays, .calendar { min-width: 900px; display: grid; grid-template-columns: repeat(5, minmax(72px, .62fr)) minmax(230px, 1.9fr) minmax(230px, 1.9fr); gap: 8px; }
@@ -128,12 +132,15 @@ button, .button { min-height: 38px; padding: 0 14px; display: inline-flex; align
 .day.weekend:hover { border-color: var(--blue); box-shadow: 0 8px 24px rgba(29, 99, 213, .14); transform: translateY(-1px); }
 .day.na { border-color: #ff8f9b; color: #942735; background: linear-gradient(180deg, #fff7f8, var(--red-soft)); }
 .day.na:disabled { border-color: #ff8f9b; color: #942735; background: linear-gradient(180deg, #fff7f8, var(--red-soft)); }
+.day.working { border-color: #9bd7ba; color: #0f5d3e; background: linear-gradient(180deg, #f3fbf7, #e7f6ee); }
+.day.working:disabled { border-color: #9bd7ba; color: #0f5d3e; background: linear-gradient(180deg, #f3fbf7, #e7f6ee); }
 .day-top { min-height: 20px; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding-bottom: 5px; border-bottom: 1px solid rgba(174, 201, 241, .35); }
 .day-number { color: #516177; font-size: 15px; font-weight: 950; line-height: 1; }
 .weekday-number { position: absolute; inset: 0; display: grid; place-items: center; color: #c2cad5; font-size: 14px; }
 .day-label { color: #6c7a90; font-size: 9px; font-weight: 850; letter-spacing: .02em; line-height: 1.25; text-align: right; word-spacing: 2px; }
 .label-separator { display: inline-block; margin: 0 5px; opacity: .55; }
 .day.na .day-label, .day.na .day-number { color: #ad3f4b; }
+.day.working .day-label, .day.working .day-number { color: #0f5d3e; }
 .assignment-list { margin-top: 7px; display: grid; gap: 4px; }
 .assignment-chip { padding: 4px 8px; border-radius: 8px; overflow: hidden; color: #1f4f8d; background: linear-gradient(90deg, #e4efff, #f0f6ff); font-size: 9px; font-weight: 850; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; word-spacing: 1px; }
 .assignment-chip.override { color: #9b2432; background: var(--red-soft); }
@@ -224,6 +231,12 @@ textarea { resize: vertical; }
 .request-hint { margin-top: 6px; display: block; color: #1d63d5; font-size: 11px; font-style: normal; font-weight: 800; }
 .request-actions { display: flex; gap: 7px; }
 .danger { border: 1px solid #e3a8ae; color: #a62c39; background: white; }
+.signature-status-grid { display: grid; grid-template-columns: repeat(2, minmax(280px, 1fr)); gap: 10px; }
+.signature-status-card { padding: 12px 14px; border: 1px solid #d9e3f1; border-radius: 12px; background: linear-gradient(180deg, #ffffff, #fbfdff); }
+.signature-status-card h4 { margin: 0 0 8px; font-size: 13px; }
+.signature-status-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.signature-status-list li { padding: 7px 8px; border-radius: 8px; background: #f5f8fd; color: #314b69; font-size: 12px; font-weight: 700; }
+.signature-status-empty { margin: 0; color: var(--muted); font-size: 12px; }
 .special-panel { overflow: hidden; }
 .special-layout { display: grid; grid-template-columns: minmax(360px, .95fr) minmax(360px, 1.05fr); gap: 16px; align-items: start; }
 .special-form-card, .special-list-card { padding: 16px; border: 1px solid #d8e2ef; border-radius: 16px; background: linear-gradient(180deg, #fbfdff, #f7fbff); box-shadow: inset 0 1px 0 rgba(255,255,255,.9); }
@@ -269,6 +282,7 @@ footer { padding: 22px; color: #7a8798; font-size: 11px; text-align: center; }
   .notice, .notice div { align-items: flex-start; flex-direction: column; }
   .controls, .admin-gate, .form-grid { grid-template-columns: 1fr; }
   .special-layout, .special-form-grid, .special-date-options, .special-volunteer-lists { grid-template-columns: 1fr; }
+  .signature-status-grid { grid-template-columns: 1fr; }
   #swapPanel .form-grid { grid-template-columns: 1fr; }
   .current-roster-hero, .weekend-roster-grid { grid-template-columns: 1fr; }
   .mode-toggle { grid-template-columns: 1fr; }

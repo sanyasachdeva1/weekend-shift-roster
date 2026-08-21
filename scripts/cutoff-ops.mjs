@@ -54,8 +54,29 @@ function formatDates(dates) {
     ? dates.map((key) => parseDate(key).toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short", year: "numeric" })).join(", ")
     : "No NA submitted";
 }
+function weekendDateKeys(monthDate) {
+  const keys = [];
+  const year = monthDate.getFullYear();
+  const month = monthDate.getMonth();
+  for (let day = 1; day <= new Date(year, month + 1, 0).getDate(); day += 1) {
+    const date = new Date(year, month, day);
+    if ([0, 6].includes(date.getDay())) keys.push(dateKey(date));
+  }
+  return keys;
+}
+function signatureWorkingDatesForMonth(state, signaturePeople, monthDate) {
+  const month = monthKey(monthDate);
+  const weekends = weekendDateKeys(monthDate);
+  const result = {};
+  for (const code of signaturePeople) {
+    const naMap = state.availability[code]?.[month] || {};
+    result[code] = Object.fromEntries(weekends.filter((key) => !naMap[key]).map((key) => [key, true]));
+  }
+  return result;
+}
 async function exportNAProof(state) {
   const names = displayMap(state.team);
+  const weekends = weekendDateKeys(monthDate);
   const lines = [
     "Weekend Shift Roster - NA Entries Proof",
     `Roster month: ${monthLabel}`,
@@ -66,7 +87,15 @@ async function exportNAProof(state) {
   for (const member of state.team.filter((item) => !RETIRED.has(item.employee_code))) {
     const dates = Object.keys(state.availability[member.employee_code]?.[targetMonth] || {}).sort();
     const savedAt = state.submissions[member.employee_code]?.[targetMonth]?.savedAt;
-    lines.push(`${names[member.employee_code]}: ${formatDates(dates)} | ${savedAt ? `saved: ${savedAt}` : "no saved response"}`);
+    if (member.coverage_group === "signature") {
+      const workingDates = weekends.filter((key) => !state.availability[member.employee_code]?.[targetMonth]?.[key]);
+      const workingText = workingDates.length
+        ? workingDates.map((key) => parseDate(key).toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short", year: "numeric" })).join(", ")
+        : "No working dates submitted";
+      lines.push(`${names[member.employee_code]}: WORKING = ${workingText} | ${savedAt ? `saved: ${savedAt}` : "no saved response"}`);
+    } else {
+      lines.push(`${names[member.employee_code]}: ${formatDates(dates)} | ${savedAt ? `saved: ${savedAt}` : "no saved response"}`);
+    }
   }
   await mkdir("data/history", { recursive: true });
   const file = `${historyBase}-na-proof.txt`;
@@ -81,9 +110,11 @@ async function generateRoster(state) {
   const team = state.team.filter((member) => !RETIRED.has(member.employee_code));
   const people = team.map((member) => member.employee_code);
   const signaturePeople = team.filter((member) => member.coverage_group === "signature").map((member) => member.employee_code);
+  const signatureWorkingDates = signatureWorkingDatesForMonth(state, signaturePeople, monthDate);
   const generated = globalThis.RosterEngine.generate({
     people,
     signaturePeople,
+    signatureWorkingDates,
     monthDate,
     availability: state.availability,
     submissions: state.submissions,

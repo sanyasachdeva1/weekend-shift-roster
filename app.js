@@ -5,6 +5,7 @@ const TEAM_ROLE = Object.fromEntries(TEAM.map(([code, , role = "basic"]) => [cod
 const DISPLAY_NAME_OVERRIDES = { SIG001: "Aneesh Krishnan U" };
 const EXTERNAL_SIGNATURE_PREFIXES = ["KRK team"];
 const SIGNATURE_PEOPLE = PEOPLE.filter((code) => TEAM_ROLE[code] === "signature");
+const BASIC_PEOPLE = PEOPLE.filter((code) => TEAM_ROLE[code] !== "signature");
 const sameRosterGroup = (a, b) => TEAM_ROLE[a] === TEAM_ROLE[b];
 // No hard-coded PTO: anyone who does not submit NA dates is available by default.
 const INACTIVE = new Set();
@@ -68,6 +69,7 @@ const teamOptions = (codes) => codes.map((value) => ({ value, label: displayName
 const selectedPerson = () => $("personSelect")?.value || "";
 const selectedCurrentPerson = () => $("currentPersonSelect")?.value || "";
 const cleanCode = (value) => value.trim().toUpperCase();
+const isSignaturePerson = (code) => TEAM_ROLE[code] === "signature";
 const isPersonUnlocked = () => !sharedMode || (selectedPerson() && selectedPerson() === activeEmployee && Boolean(activeEmployeeAccessCode));
 function istNowParts(date = new Date()) {
   return Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
@@ -246,16 +248,56 @@ function updateSaveState() {
 function setOptions(select, values, placeholder) {
   select.innerHTML = `${placeholder ? `<option value="">${safe(placeholder)}</option>` : ""}${values.map((value) => `<option value="${safe(value.value ?? value)}">${safe(value.label ?? value)}</option>`).join("")}`;
 }
+function weekendDateKeys(monthDate) {
+  const keys = [];
+  const year = monthDate.getFullYear();
+  const month = monthDate.getMonth();
+  for (let day = 1; day <= new Date(year, month + 1, 0).getDate(); day += 1) {
+    const date = new Date(year, month, day);
+    if ([0, 6].includes(date.getDay())) keys.push(dateKey(date));
+  }
+  return keys;
+}
+function signatureWorkingDatesForMonth(employeeCode, month) {
+  const weekends = weekendDateKeys(parseDate(`${month}-01`));
+  const naMap = state.availability[employeeCode]?.[month] || {};
+  return weekends.filter((key) => !naMap[key]);
+}
+function buildSignatureWorkingDatesMap(month) {
+  const map = {};
+  for (const code of SIGNATURE_PEOPLE) {
+    map[code] = Object.fromEntries(signatureWorkingDatesForMonth(code, month).map((key) => [key, true]));
+  }
+  return map;
+}
+function syncPersonModeNotice() {
+  const person = selectedPerson();
+  const notice = $("personModeNotice");
+  const signature = person && isSignaturePerson(person);
+  notice.textContent = signature
+    ? "Signature Engineer Mode · Select weekends you can work"
+    : "Basic Engineer Mode · Submit Not Available dates only";
+  notice.className = `mode-notice ${signature ? "signature" : "basic"}`;
+  const monthLabel = signature ? "Submit Working Dates For" : "Submit Not Available Dates For";
+  const monthSwitcherLabel = document.querySelector(".month-switcher span");
+  if (monthSwitcherLabel) monthSwitcherLabel.textContent = monthLabel;
+  $("saveButton").textContent = signature ? "Submit Working Dates" : "Submit Not Available Dates";
+}
 function loadPersonDraft() {
   const person = selectedPerson();
   if (!person || !isPersonUnlocked()) {
     pendingNA = new Set();
     dirty = false;
+    syncPersonModeNotice();
     updateSaveState();
     return;
   }
-  pendingNA = new Set(Object.keys(state.availability[person]?.[monthKey(shownMonth)] || {}));
+  const month = monthKey(shownMonth);
+  pendingNA = isSignaturePerson(person)
+    ? new Set(signatureWorkingDatesForMonth(person, month))
+    : new Set(Object.keys(state.availability[person]?.[month] || {}));
   dirty = false;
+  syncPersonModeNotice();
   updateSaveState();
 }
 function renderPeople() {
@@ -308,7 +350,7 @@ async function unlockSelectedEmployee(event) {
     alert(error.message || "Invalid personal code.");
   }
 }
-function naNamesForDate(key) { return PEOPLE.filter((code) => state.availability[code]?.[key.slice(0, 7)]?.[key]).map(displayName); }
+function naNamesForDate(key) { return BASIC_PEOPLE.filter((code) => state.availability[code]?.[key.slice(0, 7)]?.[key]).map(displayName); }
 function hideNATooltip() {
   document.querySelector(".na-tooltip")?.classList.remove("visible");
 }
@@ -446,21 +488,23 @@ function renderCalendar() {
   const year = shownMonth.getFullYear(), month = shownMonth.getMonth();
   const roster = shownRoster();
   const afterCutoff = isShownMonthAfterCutoff();
+  const person = selectedPerson();
+  const signatureMode = Boolean(person) && isSignaturePerson(person);
   $("monthTitle").textContent = shownMonth.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
   const offset = (new Date(year, month, 1).getDay() + 6) % 7;
   let html = `<button class="day blank" tabindex="-1"></button>`.repeat(offset);
   for (let day = 1; day <= new Date(year, month + 1, 0).getDate(); day += 1) {
-    const date = new Date(year, month, day), weekend = [0, 6].includes(date.getDay()), key = dateKey(date), person = selectedPerson(), na = Boolean(person) && pendingNA.has(key), teamNA = weekend ? naNamesForDate(key) : [];
+    const date = new Date(year, month, day), weekend = [0, 6].includes(date.getDay()), key = dateKey(date), marked = Boolean(person) && pendingNA.has(key), teamNA = weekend ? naNamesForDate(key) : [];
     const row = weekend ? roster?.assignments?.find((item) => item.date === key) : null;
     const assignedHtml = row ? `<div class="assignment-list">${row.assigned.map((name) => `<span class="assignment-chip">${safe(displayName(name))}</span>`).join("")}</div>` : "";
     const weekendHeader = row
       ? `<div class="day-top roster-day-top"><span class="day-number">${day}</span></div>`
       : afterCutoff
         ? `<div class="day-top"><span class="day-number">${day}</span><span class="day-label">Roster Pending</span></div>`
-      : `<div class="day-top"><span class="day-number">${day}</span><span class="day-label">${person ? (na ? "Your NA" : "Available") : "Select name"} <span class="label-separator">•</span> ${teamNA.length} NA</span></div>`;
+      : `<div class="day-top"><span class="day-number">${day}</span><span class="day-label">${person ? (signatureMode ? (marked ? "Working" : "Not Working") : (marked ? "Your NA" : "Available")) : "Select name"} <span class="label-separator">•</span> ${teamNA.length} NA</span></div>`;
     const canSelectDate = isSubmissionOpen() && Boolean(person) && isPersonUnlocked();
     const naAttribute = teamNA.length ? ` data-na="${safe(`NA: ${teamNA.join(", ")}`)}"` : "";
-    html += `<button class="day ${weekend ? "weekend" : ""} ${na ? "na" : ""} ${weekend && !canSelectDate ? "locked" : ""}" ${weekend ? `data-date="${key}"${naAttribute} data-selectable="${canSelectDate}" aria-pressed="${na}" aria-disabled="${!canSelectDate}"` : "disabled"}>${weekend ? `${weekendHeader}${assignedHtml}` : `<span class="day-number weekday-number">${day}</span>`}</button>`;
+    html += `<button class="day ${weekend ? "weekend" : ""} ${signatureMode && marked ? "working" : ""} ${!signatureMode && marked ? "na" : ""} ${weekend && !canSelectDate ? "locked" : ""}" ${weekend ? `data-date="${key}"${naAttribute} data-selectable="${canSelectDate}" aria-pressed="${marked}" aria-disabled="${!canSelectDate}"` : "disabled"}>${weekend ? `${weekendHeader}${assignedHtml}` : `<span class="day-number weekday-number">${day}</span>`}</button>`;
   }
   $("calendar").innerHTML = html;
   bindNATooltips();
@@ -485,10 +529,13 @@ async function saveAvailability() {
   const person = $("personSelect").value, month = monthKey(shownMonth);
   if (!person) { alert("Select your name before submitting Not Available dates."); return; }
   if (!isPersonUnlocked()) { openEmployeeCodeDialog(person); return; }
+  const signatureMode = isSignaturePerson(person);
+  const weekendKeys = weekendDateKeys(shownMonth);
+  const naDates = signatureMode ? weekendKeys.filter((key) => !pendingNA.has(key)) : [...pendingNA];
   const accessCode = activeEmployeeAccessCode;
   if (sharedMode) {
     try {
-      await window.RosterBackend.saveAvailability(person, accessCode, month, [...pendingNA]);
+      await window.RosterBackend.saveAvailability(person, accessCode, month, naDates);
       dirty = false;
       await refreshSharedState();
     } catch (error) { alert(`Shared save failed: ${error.message}`); }
@@ -496,10 +543,10 @@ async function saveAvailability() {
   }
   const before = state.availability[person]?.[month] || {};
   state.availability[person] ||= {};
-  state.availability[person][month] = Object.fromEntries([...pendingNA].map((key) => [key, true]));
+  state.availability[person][month] = Object.fromEntries(naDates.map((key) => [key, true]));
   state.submissions[person] ||= {};
   state.submissions[person][month] = { savedAt: new Date().toISOString() };
-  audit("AVAILABILITY_SAVED", displayName(person), `${pendingNA.size} NA date(s) saved for ${month}`, before, state.availability[person][month]);
+  audit(signatureMode ? "SIGNATURE_WORKING_DATES_SAVED" : "AVAILABILITY_SAVED", displayName(person), signatureMode ? `${pendingNA.size} working weekend date(s) saved for ${month}` : `${pendingNA.size} NA date(s) saved for ${month}`, before, state.availability[person][month]);
   dirty = false; updateSaveState(); renderPeople(); renderCalendar();
 }
 
@@ -514,7 +561,7 @@ async function generateRoster(actor = "System scheduler") {
   if (sharedMissing) { alert("Shared database is not configured yet. Roster generation is locked to avoid using incomplete local laptop data."); return; }
   if (sharedMode) await refreshSharedState(false);
   const month = monthKey(shownMonth), eligible = PEOPLE.filter((name) => !INACTIVE.has(name));
-  const generated = RosterEngine.generate({ people: eligible, signaturePeople: SIGNATURE_PEOPLE.filter((name) => !INACTIVE.has(name)), monthDate: shownMonth, availability: state.availability, submissions: state.submissions, rosters: state.rosters });
+  const generated = RosterEngine.generate({ people: eligible, signaturePeople: SIGNATURE_PEOPLE.filter((name) => !INACTIVE.has(name)), signatureWorkingDates: buildSignatureWorkingDatesMap(month), monthDate: shownMonth, availability: state.availability, submissions: state.submissions, rosters: state.rosters });
   const assignments = generated.assignments;
   const warnings = generated.warnings.map((warning) => PEOPLE.reduce((text, code) => text.replaceAll(code, displayName(code)), warning));
   const before = state.rosters[month] || null;
@@ -912,9 +959,43 @@ function renderAdmin() {
   if (unlocked) $("adminSessionText").textContent = `${activeAdmin} has admin controls unlocked for this browser session.`;
   $("adminRequests").innerHTML = `<div class="empty-state">Swap and cover changes are completed directly after colleague code approval. Full request activity is available in the change history below.</div>`;
   $("mappingRequests").innerHTML = identityRequests.length ? identityRequests.map((request) => `<div class="request-card"><div><strong>${safe(request.full_name)}</strong><small>Account Mapping Request · ${new Date(request.created_at).toLocaleString("en-IN")}</small></div><div class="request-actions"><button class="primary approve-mapping" data-id="${request.id}">Approve</button><button class="danger reject-mapping" data-id="${request.id}">Reject</button></div></div>`).join("") : `<div class="empty-state">No Pending Account Mappings.</div>`;
+  renderSignatureSubmissionStatus();
   document.querySelectorAll(".approve-mapping").forEach((button) => button.addEventListener("click", () => decideIdentity(button.dataset.id, true)));
   document.querySelectorAll(".reject-mapping").forEach((button) => button.addEventListener("click", () => decideIdentity(button.dataset.id, false)));
   $("auditBody").innerHTML = state.audit.slice().reverse().map((entry) => `<tr><td>${new Date(entry.at).toLocaleString("en-IN")}</td><td>${safe(entry.actor)}</td><td>${safe(entry.action)}</td><td>${safe(entry.details)}</td></tr>`).join("") || `<tr><td colspan="4">No Changes Logged Yet.</td></tr>`;
+}
+function renderSignatureSubmissionStatus() {
+  const container = $("signatureSubmissionStatus");
+  if (!container) return;
+  const month = nextRosterMonthKey();
+  const monthLabel = parseDate(`${month}-01`).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+  const signatureTeam = SIGNATURE_PEOPLE.filter((code) => !INACTIVE.has(code));
+  if (!signatureTeam.length) {
+    container.innerHTML = `<div class="empty-state">No Active Signature Engineers Configured.</div>`;
+    return;
+  }
+  const submitted = [];
+  const pending = [];
+  for (const code of signatureTeam) {
+    const savedAt = state.submissions[code]?.[month]?.savedAt || "";
+    const workingCount = signatureWorkingDatesForMonth(code, month).length;
+    if (savedAt) submitted.push({ code, savedAt, workingCount });
+    else pending.push(code);
+  }
+  const submittedHtml = submitted.length
+    ? `<ul class="signature-status-list">${submitted
+      .sort((a, b) => displayName(a.code).localeCompare(displayName(b.code), "en-IN", { sensitivity: "base" }))
+      .map((entry) => `<li>${safe(displayName(entry.code))} · ${entry.workingCount} weekend date(s) · saved ${new Date(entry.savedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })} IST</li>`)
+      .join("")}</ul>`
+    : `<p class="signature-status-empty">No signature submissions yet for ${safe(monthLabel)}.</p>`;
+  const pendingHtml = pending.length
+    ? `<ul class="signature-status-list">${pending
+      .slice()
+      .sort((a, b) => displayName(a).localeCompare(displayName(b), "en-IN", { sensitivity: "base" }))
+      .map((code) => `<li>${safe(displayName(code))}</li>`)
+      .join("")}</ul>`
+    : `<p class="signature-status-empty">All signature engineers have submitted for ${safe(monthLabel)}.</p>`;
+  container.innerHTML = `<div class="signature-status-grid"><article class="signature-status-card"><h4>Submitted For ${safe(monthLabel)} (${submitted.length}/${signatureTeam.length})</h4>${submittedHtml}</article><article class="signature-status-card"><h4>Pending Submission (${pending.length})</h4>${pendingHtml}</article></div>`;
 }
 async function decideIdentity(id, approved) {
   try {
@@ -952,6 +1033,7 @@ function formatNADates(person, month) {
 }
 function buildNAProofText(month) {
   const titleMonth = parseDate(`${month}-01`).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+  const weekends = weekendDateKeys(parseDate(`${month}-01`));
   const lines = [
     "Weekend Shift Roster - NA Entries Proof",
     `Roster month: ${titleMonth}`,
@@ -962,7 +1044,15 @@ function buildNAProofText(month) {
   PEOPLE.forEach((person) => {
     const submittedAt = state.submissions[person]?.[month]?.savedAt;
     const savedInfo = submittedAt ? ` | saved: ${new Date(submittedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "medium" })} IST` : " | no saved response";
-    lines.push(`${displayName(person)}: ${formatNADates(person, month)}${savedInfo}`);
+    if (isSignaturePerson(person)) {
+      const workingDates = weekends.filter((key) => !state.availability[person]?.[month]?.[key]);
+      const workingText = workingDates.length
+        ? workingDates.map((key) => parseDate(key).toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short", year: "numeric" })).join(", ")
+        : "No working dates submitted";
+      lines.push(`${displayName(person)}: WORKING = ${workingText}${savedInfo}`);
+    } else {
+      lines.push(`${displayName(person)}: ${formatNADates(person, month)}${savedInfo}`);
+    }
   });
   return `${lines.join("\n")}\n`;
 }
@@ -1090,6 +1180,7 @@ setOptions($("personSelect"), teamOptions(sortByDisplayName(PEOPLE)), "Select yo
 setOptions($("specialVolunteerName"), teamOptions(sortByDisplayName(PEOPLE)), "Select your name");
 resetShownMonthToSubmissionTarget();
 loadPersonDraft(); renderAll(); updateClock();
+syncPersonModeNotice();
 setInterval(() => {
   updateClock();
   renderWindow();

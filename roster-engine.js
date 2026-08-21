@@ -200,19 +200,58 @@
     const optimized = optimizeComfort({ assignments, people, availability, submissions, month, previousLoad, maxMonthlyLoad });
     return { assignments: optimized.assignments, warnings: optimized.warnings, previousLoad, targetLoad, monthlyLoad };
   }
-  function generate({ people, monthDate, availability, submissions, rosters, signaturePeople = [] }) {
+  function generate({ people, monthDate, availability, submissions, rosters, signaturePeople = [], signatureWorkingDates = {} }) {
     const signatureSet = new Set(signaturePeople);
     const basicPeople = people.filter((code) => !signatureSet.has(code));
     if (!signaturePeople.length) return generateGroup({ people, monthDate, availability, submissions, rosters, requiredForDate: (date) => date.getDay() === 6 ? 4 : 3, maxMonthlyLoad: 2 });
 
     const signatureShiftCount = weekendDatesForMonth(monthDate).length;
-    const signatureMaxMonthlyLoad = Math.max(2, Math.ceil(signatureShiftCount / Math.max(signaturePeople.length, 1)));
     const basic = generateGroup({ people: basicPeople, monthDate, availability, submissions, rosters, requiredForDate: (date) => date.getDay() === 6 ? 4 : 3, maxMonthlyLoad: 2 });
-    const signature = generateGroup({ people: signaturePeople, monthDate, availability, submissions, rosters, requiredForDate: () => 1, maxMonthlyLoad: signatureMaxMonthlyLoad });
-    const signatureByDate = Object.fromEntries(signature.assignments.map((row) => [row.date, row]));
+    const month = monthOf(monthDate);
+    const previousMonth = monthOf(new Date(monthDate.getFullYear(), monthDate.getMonth() - 1, 1));
+    const previousRoster = rosters[previousMonth];
+    const signaturePreviousLoad = Object.fromEntries(signaturePeople.map((code) => [code, (previousRoster?.assignments || []).filter((row) => row.assigned.includes(code)).length]));
+    const signatureTargetLoad = Object.fromEntries(signaturePeople.map((code) => [code, signaturePreviousLoad[code] >= 2 ? 1 : 2]));
+    const signatureMonthlyLoad = Object.fromEntries(signaturePeople.map((code) => [code, 0]));
+    const signatureAssignments = [];
+    const signatureWarnings = [];
+    const weekends = weekendDatesForMonth(monthDate);
+    const configuredWorkingDates = Object.fromEntries(signaturePeople.map((code) => {
+      const configured = signatureWorkingDates?.[code]?.[month] || signatureWorkingDates?.[code] || {};
+      return [code, new Set(Object.keys(configured).filter((key) => configured[key]))];
+    }));
+
+    for (const date of weekends) {
+      const preferred = signaturePeople
+        .filter((code) => configuredWorkingDates[code].has(date) && !hasScheduleConflict(signatureAssignments, code, date));
+      const fallback = signaturePeople
+        .filter((code) => !configuredWorkingDates[code].has(date) && !hasScheduleConflict(signatureAssignments, code, date));
+      const sortCandidates = (a, b) => (signatureMonthlyLoad[a] === 0 ? 0 : 1) - (signatureMonthlyLoad[b] === 0 ? 0 : 1)
+        || (signatureMonthlyLoad[a] < signatureTargetLoad[a] ? 0 : 1) - (signatureMonthlyLoad[b] < signatureTargetLoad[b] ? 0 : 1)
+        || signatureMonthlyLoad[a] - signatureMonthlyLoad[b]
+        || signaturePreviousLoad[b] - signaturePreviousLoad[a]
+        || a.localeCompare(b);
+      preferred.sort(sortCandidates);
+      fallback.sort(sortCandidates);
+      const selected = preferred[0] || fallback[0] || null;
+      if (!selected) {
+        signatureAssignments.push({ date, required: 1, assigned: [], overrides: [] });
+        signatureWarnings.push(`${date}: signature coverage missing`);
+        continue;
+      }
+      signatureMonthlyLoad[selected] += 1;
+      const manualHit = configuredWorkingDates[selected].has(date);
+      signatureAssignments.push({
+        date,
+        required: 1,
+        assigned: [selected],
+        overrides: manualHit ? [] : [{ name: selected, submittedAt: submissions[selected]?.[month]?.savedAt || null, reason: "Signature manual-date fallback" }]
+      });
+      if (!manualHit) signatureWarnings.push(`${date}: ${selected} assigned outside submitted signature working dates`);
+    }
+    const signatureByDate = Object.fromEntries(signatureAssignments.map((row) => [row.date, row]));
     const assignments = basic.assignments.map((row) => {
       const sig = signatureByDate[row.date] || { assigned: [], overrides: [] };
-      const saturday = parse(row.date).getDay() === 6;
       return {
         date: row.date,
         required: row.required + 1,
@@ -224,10 +263,10 @@
     });
     return {
       assignments,
-      warnings: [...basic.warnings, ...signature.warnings],
-      previousLoad: { ...basic.previousLoad, ...signature.previousLoad },
-      targetLoad: { ...basic.targetLoad, ...signature.targetLoad },
-      monthlyLoad: { ...basic.monthlyLoad, ...signature.monthlyLoad }
+      warnings: [...basic.warnings, ...signatureWarnings],
+      previousLoad: { ...basic.previousLoad, ...signaturePreviousLoad },
+      targetLoad: { ...basic.targetLoad, ...signatureTargetLoad },
+      monthlyLoad: { ...basic.monthlyLoad, ...signatureMonthlyLoad }
     };
   }
   root.RosterEngine = { generate, hasScheduleConflict, hasConsecutiveSaturday };

@@ -72,4 +72,28 @@ const twoShiftBasicPeople = basicPeople.filter((code) => splitRoster.monthlyLoad
 const mixedDayTypePeople = twoShiftBasicPeople.filter((code) => basicDayTypes[code].has(6) && basicDayTypes[code].has(0));
 assert.ok(mixedDayTypePeople.length >= twoShiftBasicPeople.length - 1, "Two-shift basic engineers should get one Saturday and one Sunday whenever practical");
 
+const manualSignatureWorkingDates = {
+  SIG001: { "2026-08-02": true, "2026-08-08": true, "2026-08-16": true },
+  SIG002: { "2026-08-03": true, "2026-08-09": true, "2026-08-17": true },
+  SIG003: { "2026-08-10": true, "2026-08-22": true },
+  SIG004: { "2026-08-23": true, "2026-08-30": true }
+};
+const manualSignatureRoster = generate({
+  people: [...basicPeople, ...signaturePeople],
+  signaturePeople,
+  signatureWorkingDates: manualSignatureWorkingDates,
+  monthDate: new Date(2026, 7, 1),
+  availability: {},
+  submissions: {},
+  rosters: {}
+});
+for (const row of manualSignatureRoster.assignments) {
+  const signatureAssigned = row.assigned.filter((code) => code.startsWith("SIG"));
+  assert.equal(signatureAssigned.length, 1, `${row.date} should keep one signature assignment`);
+  const assignedCode = signatureAssigned[0];
+  if (manualSignatureWorkingDates[assignedCode]?.[row.date]) continue;
+  const fallbackOverride = row.overrides.find((item) => item.name === assignedCode && item.reason === "Signature manual-date fallback");
+  assert.ok(fallbackOverride, `${row.date} fallback signature assignment should be flagged with an override`);
+}
+
 console.log("Roster engine tests passed");
