@@ -69,6 +69,11 @@ function signatureWorkingDatesForMonth(state, signaturePeople, monthDate) {
   const weekends = weekendDateKeys(monthDate);
   const result = {};
   for (const code of signaturePeople) {
+    const hasSubmitted = Boolean(state.submissions[code]?.[month]?.savedAt);
+    if (!hasSubmitted) {
+      result[code] = {};
+      continue;
+    }
     const naMap = state.availability[code]?.[month] || {};
     result[code] = Object.fromEntries(weekends.filter((key) => !naMap[key]).map((key) => [key, true]));
   }

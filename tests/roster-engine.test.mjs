@@ -50,12 +50,19 @@ for (const row of overridden.assignments) for (const code of row.assigned) asser
 
 const basicPeople = Array.from({ length: 20 }, (_, index) => `EMP${String(index + 1).padStart(3, "0")}`);
 const signaturePeople = ["SIG001", "SIG002", "SIG003", "SIG004"];
-const splitRoster = generate({ people: [...basicPeople, ...signaturePeople], signaturePeople, monthDate: new Date(2026, 7, 1), availability: {}, submissions: {}, rosters: {} });
+const splitSignatureWorkingDates = {
+  SIG001: { "2026-08-02": true, "2026-08-08": true, "2026-08-16": true },
+  SIG002: { "2026-08-09": true, "2026-08-17": true, "2026-08-23": true },
+  SIG003: { "2026-08-03": true, "2026-08-22": true },
+  SIG004: { "2026-08-10": true, "2026-08-30": true }
+};
+const splitRoster = generate({ people: [...basicPeople, ...signaturePeople], signaturePeople, signatureWorkingDates: splitSignatureWorkingDates, monthDate: new Date(2026, 7, 1), availability: {}, submissions: {}, rosters: {} });
 for (const row of splitRoster.assignments) {
   const date = new Date(`${row.date}T12:00:00`);
   const basicAssigned = row.assigned.filter((code) => code.startsWith("EMP"));
   const signatureAssigned = row.assigned.filter((code) => code.startsWith("SIG"));
-  assert.equal(signatureAssigned.length, 1, `${row.date} must have exactly one signature engineer`);
+  assert.equal(signatureAssigned.length, 1, `${row.date} must have exactly one signature engineer when exactly one direct entry is provided`);
+  assert.equal(Boolean(splitSignatureWorkingDates[signatureAssigned[0]]?.[row.date]), true, `${row.date} signature assignment must come from direct submitted dates only`);
   assert.equal(basicAssigned.length, date.getDay() === 6 ? 4 : 3, `${row.date} must have the expected basic engineer count`);
   assert.equal(row.assigned.length, date.getDay() === 6 ? 5 : 4);
 }
@@ -72,28 +79,24 @@ const twoShiftBasicPeople = basicPeople.filter((code) => splitRoster.monthlyLoad
 const mixedDayTypePeople = twoShiftBasicPeople.filter((code) => basicDayTypes[code].has(6) && basicDayTypes[code].has(0));
 assert.ok(mixedDayTypePeople.length >= twoShiftBasicPeople.length - 1, "Two-shift basic engineers should get one Saturday and one Sunday whenever practical");
 
-const manualSignatureWorkingDates = {
-  SIG001: { "2026-08-02": true, "2026-08-08": true, "2026-08-16": true },
-  SIG002: { "2026-08-03": true, "2026-08-09": true, "2026-08-17": true },
-  SIG003: { "2026-08-10": true, "2026-08-22": true },
-  SIG004: { "2026-08-23": true, "2026-08-30": true }
+const conflictingSignatureWorkingDates = {
+  SIG001: { "2026-08-02": true },
+  SIG002: { "2026-08-02": true },
+  SIG003: {},
+  SIG004: {}
 };
 const manualSignatureRoster = generate({
   people: [...basicPeople, ...signaturePeople],
   signaturePeople,
-  signatureWorkingDates: manualSignatureWorkingDates,
+  signatureWorkingDates: conflictingSignatureWorkingDates,
   monthDate: new Date(2026, 7, 1),
   availability: {},
   submissions: {},
   rosters: {}
 });
-for (const row of manualSignatureRoster.assignments) {
-  const signatureAssigned = row.assigned.filter((code) => code.startsWith("SIG"));
-  assert.equal(signatureAssigned.length, 1, `${row.date} should keep one signature assignment`);
-  const assignedCode = signatureAssigned[0];
-  if (manualSignatureWorkingDates[assignedCode]?.[row.date]) continue;
-  const fallbackOverride = row.overrides.find((item) => item.name === assignedCode && item.reason === "Signature manual-date fallback");
-  assert.ok(fallbackOverride, `${row.date} fallback signature assignment should be flagged with an override`);
-}
+const sundayRow = manualSignatureRoster.assignments.find((row) => row.date === "2026-08-02");
+assert.equal(sundayRow.assigned.filter((code) => code.startsWith("SIG")).length, 0, "Conflicting signature entries should not be auto-resolved by algorithm");
+assert.ok(manualSignatureRoster.warnings.some((warning) => warning.includes("multiple signature engineers submitted")), "Conflict must produce a warning instead of auto-picking");
+assert.ok(manualSignatureRoster.warnings.some((warning) => warning.includes("no signature engineer submitted")), "Missing direct signature entry must produce a warning");
 
 console.log("Roster engine tests passed");

@@ -205,13 +205,11 @@
     const basicPeople = people.filter((code) => !signatureSet.has(code));
     if (!signaturePeople.length) return generateGroup({ people, monthDate, availability, submissions, rosters, requiredForDate: (date) => date.getDay() === 6 ? 4 : 3, maxMonthlyLoad: 2 });
 
-    const signatureShiftCount = weekendDatesForMonth(monthDate).length;
     const basic = generateGroup({ people: basicPeople, monthDate, availability, submissions, rosters, requiredForDate: (date) => date.getDay() === 6 ? 4 : 3, maxMonthlyLoad: 2 });
     const month = monthOf(monthDate);
     const previousMonth = monthOf(new Date(monthDate.getFullYear(), monthDate.getMonth() - 1, 1));
     const previousRoster = rosters[previousMonth];
     const signaturePreviousLoad = Object.fromEntries(signaturePeople.map((code) => [code, (previousRoster?.assignments || []).filter((row) => row.assigned.includes(code)).length]));
-    const signatureTargetLoad = Object.fromEntries(signaturePeople.map((code) => [code, signaturePreviousLoad[code] >= 2 ? 1 : 2]));
     const signatureMonthlyLoad = Object.fromEntries(signaturePeople.map((code) => [code, 0]));
     const signatureAssignments = [];
     const signatureWarnings = [];
@@ -222,32 +220,30 @@
     }));
 
     for (const date of weekends) {
-      const preferred = signaturePeople
-        .filter((code) => configuredWorkingDates[code].has(date) && !hasScheduleConflict(signatureAssignments, code, date));
-      const fallback = signaturePeople
-        .filter((code) => !configuredWorkingDates[code].has(date) && !hasScheduleConflict(signatureAssignments, code, date));
-      const sortCandidates = (a, b) => (signatureMonthlyLoad[a] === 0 ? 0 : 1) - (signatureMonthlyLoad[b] === 0 ? 0 : 1)
-        || (signatureMonthlyLoad[a] < signatureTargetLoad[a] ? 0 : 1) - (signatureMonthlyLoad[b] < signatureTargetLoad[b] ? 0 : 1)
-        || signatureMonthlyLoad[a] - signatureMonthlyLoad[b]
-        || signaturePreviousLoad[b] - signaturePreviousLoad[a]
-        || a.localeCompare(b);
-      preferred.sort(sortCandidates);
-      fallback.sort(sortCandidates);
-      const selected = preferred[0] || fallback[0] || null;
-      if (!selected) {
+      const selected = signaturePeople.filter((code) => configuredWorkingDates[code].has(date));
+      if (!selected.length) {
         signatureAssignments.push({ date, required: 1, assigned: [], overrides: [] });
-        signatureWarnings.push(`${date}: signature coverage missing`);
+        signatureWarnings.push(`${date}: no signature engineer submitted this date`);
         continue;
       }
-      signatureMonthlyLoad[selected] += 1;
-      const manualHit = configuredWorkingDates[selected].has(date);
+      if (selected.length > 1) {
+        signatureAssignments.push({ date, required: 1, assigned: [], overrides: [] });
+        signatureWarnings.push(`${date}: multiple signature engineers submitted (${selected.join(", ")}); no auto-pick applied`);
+        continue;
+      }
+      const picked = selected[0];
+      if (hasScheduleConflict(signatureAssignments, picked, date)) {
+        signatureAssignments.push({ date, required: 1, assigned: [], overrides: [] });
+        signatureWarnings.push(`${date}: ${picked} submitted but conflicts with another assigned signature weekend`);
+        continue;
+      }
+      signatureMonthlyLoad[picked] += 1;
       signatureAssignments.push({
         date,
         required: 1,
-        assigned: [selected],
-        overrides: manualHit ? [] : [{ name: selected, submittedAt: submissions[selected]?.[month]?.savedAt || null, reason: "Signature manual-date fallback" }]
+        assigned: [picked],
+        overrides: []
       });
-      if (!manualHit) signatureWarnings.push(`${date}: ${selected} assigned outside submitted signature working dates`);
     }
     const signatureByDate = Object.fromEntries(signatureAssignments.map((row) => [row.date, row]));
     const assignments = basic.assignments.map((row) => {
@@ -265,7 +261,7 @@
       assignments,
       warnings: [...basic.warnings, ...signatureWarnings],
       previousLoad: { ...basic.previousLoad, ...signaturePreviousLoad },
-      targetLoad: { ...basic.targetLoad, ...signatureTargetLoad },
+      targetLoad: { ...basic.targetLoad },
       monthlyLoad: { ...basic.monthlyLoad, ...signatureMonthlyLoad }
     };
   }

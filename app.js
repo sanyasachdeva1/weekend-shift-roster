@@ -206,18 +206,21 @@ function renderWindow() {
   const afterCutoff = isShownMonthAfterCutoff();
   const roster = shownRoster();
   const generatedMode = Boolean(afterCutoff && roster);
+  const signatureMode = Boolean(selectedPerson()) && isSignaturePerson(selectedPerson());
   $("windowNotice").classList.toggle("closed", !open);
   $("windowNotice").classList.toggle("compact", generatedMode);
-  $("windowTitle").textContent = open ? "Not Available Date Collection Is Open" : afterCutoff ? (roster ? "Weekend Roster Is Generated" : "Roster Generation Is Pending") : "Not Available Date Collection Is Closed";
+  $("windowTitle").textContent = open ? "Date Collection Is Open" : afterCutoff ? (roster ? "Weekend Roster Is Generated" : "Roster Generation Is Pending") : "Date Collection Is Closed";
   const parts = istNowParts(appNow());
   const openingDate = new Date(parts.year, parts.month - 1, submissionOpenDay(parts));
   const openText = `${openingDate.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })} at 11:00 AM IST`;
   $("windowMessage").textContent = open
-    ? `Select and save only the dates you are Not Available to work for ${shownMonth.toLocaleDateString("en-IN", { month: "long", year: "numeric" })}. The window closes at 28th 7:00 PM IST.`
+    ? signatureMode
+      ? `Signature engineers: select and save only the weekend dates you can work for ${shownMonth.toLocaleDateString("en-IN", { month: "long", year: "numeric" })}. The window closes at 28th 7:00 PM IST.`
+      : `Basic engineers: select and save only the dates you are Not Available to work for ${shownMonth.toLocaleDateString("en-IN", { month: "long", year: "numeric" })}. The window closes at 28th 7:00 PM IST.`
     : afterCutoff && roster
       ? `Changes Locked · ${shownMonth.toLocaleDateString("en-IN", { month: "long", year: "numeric" })} Roster Is Ready.`
     : afterCutoff
-      ? `Not Available Date Changes Are Locked. Roster Generation Will Appear Here After The Cutoff Job Saves The Roster.`
+      ? `Date changes are locked. Roster generation will appear here after the cutoff job saves the roster.`
     : `The next-month form opens at ${openText} and closes at 28th 7:00 PM IST. After that, calendar changes are locked. ${demoMode ? "Demo override is active." : ""}`;
   $("windowBadge").textContent = demoMode ? "Demo Open" : open ? "Open · Closes 28th 7 PM" : afterCutoff && roster ? "Generated" : afterCutoff ? "Roster Pending" : "Closed";
   $("saveButton").disabled = !open || !dirty || !selectedPerson() || !isPersonUnlocked();
@@ -231,7 +234,7 @@ function renderWindow() {
   if (status) {
     const person = selectedPerson();
     status.textContent = afterCutoff
-      ? "Not Available Date Changes Are Locked After Cutoff."
+      ? (signatureMode ? "Signature Working Date Changes Are Locked After Cutoff." : "Not Available Date Changes Are Locked After Cutoff.")
       : !person
       ? "Select Your Name To Unlock Editing."
       : isPersonUnlocked()
@@ -259,6 +262,8 @@ function weekendDateKeys(monthDate) {
   return keys;
 }
 function signatureWorkingDatesForMonth(employeeCode, month) {
+  const hasSubmitted = Boolean(state.submissions[employeeCode]?.[month]?.savedAt);
+  if (!hasSubmitted) return [];
   const weekends = weekendDateKeys(parseDate(`${month}-01`));
   const naMap = state.availability[employeeCode]?.[month] || {};
   return weekends.filter((key) => !naMap[key]);
@@ -527,7 +532,7 @@ async function saveAvailability() {
   if (sharedMissing) { alert("Shared database is not configured yet. Do not collect Not Available dates until Supabase is connected."); return; }
   if (!isSubmissionOpen()) return;
   const person = $("personSelect").value, month = monthKey(shownMonth);
-  if (!person) { alert("Select your name before submitting Not Available dates."); return; }
+  if (!person) { alert("Select your name before submitting dates."); return; }
   if (!isPersonUnlocked()) { openEmployeeCodeDialog(person); return; }
   const signatureMode = isSignaturePerson(person);
   const weekendKeys = weekendDateKeys(shownMonth);
