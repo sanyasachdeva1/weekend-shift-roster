@@ -1111,7 +1111,6 @@ $("specialVolunteerName").addEventListener("change", () => { $("specialVolunteer
 $("specialVolunteerForm").addEventListener("submit", saveSpecialVolunteer);
 $("revokeSpecialVolunteer").addEventListener("click", revokeSpecialVolunteer);
 document.querySelectorAll(".special-date-card input").forEach((input) => input.addEventListener("change", renderSpecialVolunteers));
-$("exportButton").addEventListener("click", () => downloadJSON(state, `weekend-roster-${monthKey(shownMonth)}.json`));
 $("exportNAProof").addEventListener("click", () => exportNAProof());
 $("downloadAudit").addEventListener("click", () => downloadJSON({ exportedAt: new Date().toISOString(), entries: state.audit }, "weekend-roster-audit-log.json"));
 $("finalizeButton").addEventListener("click", finalizeMonth);

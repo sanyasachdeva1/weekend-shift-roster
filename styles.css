@@ -57,7 +57,7 @@ main { width: min(1460px, calc(100% - 48px)); margin: 16px auto; }
 .tab.active { border-bottom-color: var(--blue); color: var(--blue); }
 .panel { display: none; }
 .panel.active { display: block; }
-.controls { min-height: 72px; padding: 14px 16px; display: grid; grid-template-columns: minmax(260px, 1.1fr) minmax(220px, .95fr) minmax(280px, 1.15fr); align-items: start; column-gap: 16px; row-gap: 10px; }
+.controls { padding: 12px 14px; display: grid; grid-template-columns: minmax(210px, 1.15fr) minmax(165px, .9fr) minmax(190px, 1fr) minmax(220px, .9fr) auto; align-items: end; gap: 8px; border-radius: 14px; }
 label { display: grid; gap: 6px; color: var(--muted); font-size: 12px; font-weight: 700; }
 select { height: 38px; padding: 0 36px 0 12px; border: 1px solid #b9c6d7; border-radius: 8px; color: var(--navy); background: white; }
 .unlock-status { min-height: 38px; padding: 9px 12px; display: flex; align-items: center; border-radius: 10px; font-size: 12px; font-weight: 850; line-height: 1.25; }
@@ -66,17 +66,17 @@ select { height: 38px; padding: 0 36px 0 12px; border: 1px solid #b9c6d7; border
 .mode-notice { min-height: 38px; padding: 9px 12px; display: flex; align-items: center; border-radius: 10px; font-size: 12px; font-weight: 850; line-height: 1.25; }
 .mode-notice.basic { border: 1px solid #d5e1f0; color: #2b4f78; background: #eef5ff; }
 .mode-notice.signature { border: 1px solid #d8c18e; color: #7d5300; background: #fff5dc; }
-.month-switcher { grid-column: 1 / -1; padding-top: 10px; display: grid; grid-template-columns: 36px minmax(220px, 1fr) 36px; align-items: center; gap: 10px; border-top: 1px solid #e7edf6; text-align: center; }
+.month-switcher { grid-column: 4; display: grid; grid-template-columns: 32px minmax(170px, 1fr) 32px; align-items: center; gap: 8px; text-align: center; }
 .month-switcher div { display: grid; min-width: 0; }
 .month-switcher span { color: var(--muted); font-size: 11px; }
 .month-switcher strong { font-size: 17px; }
-.month-switcher { justify-self: stretch; max-width: 520px; }
-.icon-button { width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 50%; color: var(--blue); background: white; }
-.actions { grid-column: 1 / -1; padding-top: 10px; display: flex; align-items: center; justify-content: flex-start; gap: 10px; flex-wrap: wrap; }
-.actions .save-state { flex: 1 0 100%; color: var(--muted); }
+.month-switcher { justify-self: stretch; }
+.icon-button { width: 32px; height: 32px; min-height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 50%; color: var(--blue); background: white; }
+.actions { grid-column: 5; display: flex; align-items: center; justify-content: end; gap: 8px; }
+.actions .save-state { max-width: 90px; color: var(--muted); line-height: 1.2; text-align: right; }
 .actions button { white-space: nowrap; }
 #saveButton { min-width: 150px; }
-#exportNAProof, #exportButton { min-width: 128px; }
+#exportNAProof { min-width: 128px; }
 button, .button { min-height: 38px; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; font-size: 13px; font-weight: 750; text-decoration: none; }
 .primary { border: 1px solid var(--blue); color: white; background: var(--blue); }
 .secondary { border: 1px solid #b9c6d7; color: #254368; background: white; }
@@ -275,6 +275,9 @@ footer { padding: 22px; color: #7a8798; font-size: 11px; text-align: center; }
 @media (max-width: 1280px) {
   .controls { grid-template-columns: repeat(2, minmax(240px, 1fr)); }
   .mode-notice { grid-column: 1 / -1; }
+  .month-switcher { grid-column: 1; }
+  .actions { grid-column: 2; }
+  .actions .save-state { max-width: none; }
 }
 @media (max-width: 1120px) {
   .controls { grid-template-columns: 1fr; }
@@ -282,6 +285,7 @@ footer { padding: 22px; color: #7a8798; font-size: 11px; text-align: center; }
   #swapPanel .form-grid { grid-template-columns: repeat(2, minmax(180px, 1fr)); }
   .month-switcher { max-width: 100%; }
   .actions, .admin-gate .inline-message { grid-column: 1 / -1; justify-content: flex-start; }
+  .actions .save-state { text-align: left; }
 }
 @media (max-width: 760px) {
   body { background: #f5f8fc; }
