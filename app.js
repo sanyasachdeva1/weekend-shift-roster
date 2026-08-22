@@ -281,12 +281,12 @@ function syncPersonModeNotice() {
   const signature = person && isSignaturePerson(person);
   notice.textContent = signature
     ? "Signature Engineer Mode · Select weekends you can work"
-    : "Basic Engineer Mode · Submit Not Available dates only";
+    : "Basic Engineer Mode · Submit NA dates only";
   notice.className = `mode-notice ${signature ? "signature" : "basic"}`;
   const monthLabel = signature ? "Submit Working Dates For" : "Submit Not Available Dates For";
   const monthSwitcherLabel = document.querySelector(".month-switcher span");
   if (monthSwitcherLabel) monthSwitcherLabel.textContent = monthLabel;
-  $("saveButton").textContent = signature ? "Submit Working Dates" : "Submit Not Available Dates";
+  $("saveButton").textContent = signature ? "Submit Working Dates" : "Submit NA Dates";
 }
 function loadPersonDraft() {
   const person = selectedPerson();
