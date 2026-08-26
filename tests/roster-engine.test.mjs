@@ -60,9 +60,9 @@ const splitRoster = generate({ people: [...basicPeople, ...signaturePeople], sig
 for (const row of splitRoster.assignments) {
   const date = new Date(`${row.date}T12:00:00`);
   const basicAssigned = row.assigned.filter((code) => code.startsWith("EMP"));
-  const signatureAssigned = row.assigned.filter((code) => code.startsWith("SIG"));
+  const signatureAssigned = row.assigned.filter((code) => code.startsWith("SIG") || code === "Different team");
   assert.equal(signatureAssigned.length, 1, `${row.date} must have exactly one signature engineer when exactly one direct entry is provided`);
-  assert.equal(Boolean(splitSignatureWorkingDates[signatureAssigned[0]]?.[row.date]), true, `${row.date} signature assignment must come from direct submitted dates only`);
+  assert.equal(signatureAssigned[0] === "Different team" || Boolean(splitSignatureWorkingDates[signatureAssigned[0]]?.[row.date]), true, `${row.date} signature assignment must come from direct submitted dates or the external team fallback`);
   assert.equal(basicAssigned.length, date.getDay() === 6 ? 4 : 3, `${row.date} must have the expected basic engineer count`);
   assert.equal(row.assigned.length, date.getDay() === 6 ? 5 : 4);
 }
@@ -97,6 +97,8 @@ const manualSignatureRoster = generate({
 const sundayRow = manualSignatureRoster.assignments.find((row) => row.date === "2026-08-02");
 assert.equal(sundayRow.assigned.filter((code) => code.startsWith("SIG")).length, 0, "Conflicting signature entries should not be auto-resolved by algorithm");
 assert.ok(manualSignatureRoster.warnings.some((warning) => warning.includes("multiple signature engineers submitted")), "Conflict must produce a warning instead of auto-picking");
-assert.ok(manualSignatureRoster.warnings.some((warning) => warning.includes("no signature engineer submitted")), "Missing direct signature entry must produce a warning");
+const missingSignatureRow = manualSignatureRoster.assignments.find((row) => row.date === "2026-08-01");
+assert.ok(missingSignatureRow.assigned.includes("Different team"), "Missing direct signature entry must use Different team fallback");
+assert.equal(manualSignatureRoster.warnings.some((warning) => warning.includes("no signature engineer submitted")), false, "Missing direct signature entry should not produce a warning when external team fallback is used");
 
 console.log("Roster engine tests passed");

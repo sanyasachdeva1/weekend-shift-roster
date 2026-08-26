@@ -2,6 +2,7 @@
   const keyOf = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
   const monthOf = (date) => keyOf(date).slice(0, 7);
   const parse = (key) => new Date(`${key}T12:00:00`);
+  const DIFFERENT_TEAM_SIGNATURE = "Different team";
   function weekendDatesForMonth(monthDate) {
     const dates = [];
     const days = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0).getDate();
@@ -222,8 +223,7 @@
     for (const date of weekends) {
       const selected = signaturePeople.filter((code) => configuredWorkingDates[code].has(date));
       if (!selected.length) {
-        signatureAssignments.push({ date, required: 1, assigned: [], overrides: [] });
-        signatureWarnings.push(`${date}: no signature engineer submitted this date`);
+        signatureAssignments.push({ date, required: 1, assigned: [DIFFERENT_TEAM_SIGNATURE], overrides: [] });
         continue;
       }
       if (selected.length > 1) {
