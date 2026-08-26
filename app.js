@@ -506,7 +506,7 @@ function renderCalendar() {
       ? `<div class="day-top roster-day-top"><span class="day-number">${day}</span></div>`
       : afterCutoff
         ? `<div class="day-top"><span class="day-number">${day}</span><span class="day-label">Roster Pending</span></div>`
-      : `<div class="day-top"><span class="day-number">${day}</span><span class="day-label">${person ? (signatureMode ? (marked ? "Working" : "Not Working") : (marked ? "Your NA" : "Available")) : "Select name"} <span class="label-separator">•</span> ${teamNA.length} NA</span></div>`;
+      : `<div class="day-top"><span class="day-number">${day}</span><span class="day-label">${person ? (signatureMode ? (marked ? "Working" : "Not Selected") : (marked ? "Your NA" : "Available")) : "Select name"} <span class="label-separator">•</span> ${teamNA.length} NA</span></div>`;
     const canSelectDate = isSubmissionOpen() && Boolean(person) && isPersonUnlocked();
     const naAttribute = teamNA.length ? ` data-na="${safe(`NA: ${teamNA.join(", ")}`)}"` : "";
     html += `<button class="day ${weekend ? "weekend" : ""} ${signatureMode && marked ? "working" : ""} ${!signatureMode && marked ? "na" : ""} ${weekend && !canSelectDate ? "locked" : ""}" ${weekend ? `data-date="${key}"${naAttribute} data-selectable="${canSelectDate}" aria-pressed="${marked}" aria-disabled="${!canSelectDate}"` : "disabled"}>${weekend ? `${weekendHeader}${assignedHtml}` : `<span class="day-number weekday-number">${day}</span>`}</button>`;
