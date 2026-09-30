@@ -3,7 +3,7 @@ const RETIRED_EMPLOYEE_CODES = new Set(["EMP014"]);
 const PEOPLE = TEAM.map(([code]) => code).filter((code) => !RETIRED_EMPLOYEE_CODES.has(code));
 const TEAM_ROLE = Object.fromEntries(TEAM.map(([code, , role = "basic"]) => [code, role]));
 const DISPLAY_NAME_OVERRIDES = { SIG001: "Aneesh Krishnan U" };
-const EXTERNAL_SIGNATURE_PREFIXES = ["KRK team", "Different team"];
+const EXTERNAL_SIGNATURE_PREFIXES = ["KRK team", "Different team", "Ahmad Elzogheir"];
 const SIGNATURE_PEOPLE = PEOPLE.filter((code) => TEAM_ROLE[code] === "signature");
 const BASIC_PEOPLE = PEOPLE.filter((code) => TEAM_ROLE[code] !== "signature");
 const sameRosterGroup = (a, b) => TEAM_ROLE[a] === TEAM_ROLE[b];
