@@ -1039,6 +1039,29 @@ function downloadFile(content, filename, type) {
   link.href = URL.createObjectURL(blob); link.download = filename; link.click(); URL.revokeObjectURL(link.href);
 }
 function downloadJSON(data, filename) { downloadFile(JSON.stringify(data, null, 2), filename, "application/json"); }
+function hasNAProofData(month) {
+  return PEOPLE.some((person) => Boolean(state.submissions[person]?.[month]?.savedAt)
+    || Object.keys(state.availability[person]?.[month] || {}).length > 0);
+}
+function naProofExportMonth(preferredMonth = monthKey(shownMonth)) {
+  if (hasNAProofData(preferredMonth)) return preferredMonth;
+  const storedMonths = new Set();
+  PEOPLE.forEach((person) => {
+    Object.keys(state.submissions[person] || {}).forEach((month) => storedMonths.add(month));
+    Object.keys(state.availability[person] || {}).forEach((month) => storedMonths.add(month));
+  });
+  return [...storedMonths].filter(hasNAProofData).sort().at(-1) || preferredMonth;
+}
+function updateNAProofExportLabel() {
+  const button = $("exportNAProof");
+  if (!button) return;
+  const exportMonth = naProofExportMonth();
+  const label = parseDate(`${exportMonth}-01`).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+  button.textContent = `Export ${label} NA Proof`;
+  button.title = exportMonth === monthKey(shownMonth)
+    ? `Export saved NA entries for ${label}`
+    : `${monthKey(shownMonth)} has no saved NA entries; exporting the latest retained proof for ${label}`;
+}
 function formatNADates(person, month) {
   const dates = Object.keys(state.availability[person]?.[month] || {}).sort();
   return dates.length
@@ -1070,9 +1093,11 @@ function buildNAProofText(month) {
   });
   return `${lines.join("\n")}\n`;
 }
-async function exportNAProof(month = monthKey(shownMonth)) {
+async function exportNAProof(month = null) {
   if (sharedMode) await refreshSharedState(false);
-  downloadFile(buildNAProofText(month), `weekend-roster-na-proof-${month}.txt`, "text/plain");
+  const exportMonth = month || naProofExportMonth();
+  updateNAProofExportLabel();
+  downloadFile(buildNAProofText(exportMonth), `weekend-roster-na-proof-${exportMonth}.txt`, "text/plain");
 }
 async function autoExportNAProofAtCutoff() {
   if (!isCutoffPassed() || demoMode || previewMode) return;
@@ -1187,7 +1212,7 @@ async function initializeSharedMode() {
   }
 }
 
-function renderAll() { renderCurrentRoster(); renderCalendar(); renderRoster(); renderSwap(); renderSpecialVolunteers(); renderAdmin(); }
+function renderAll() { renderCurrentRoster(); renderCalendar(); renderRoster(); renderSwap(); renderSpecialVolunteers(); renderAdmin(); updateNAProofExportLabel(); }
 setOptions($("currentPersonSelect"), [], "Select your name");
 setOptions($("personSelect"), teamOptions(sortByDisplayName(PEOPLE)), "Select your name");
 setOptions($("specialVolunteerName"), teamOptions(sortByDisplayName(PEOPLE)), "Select your name");
@@ -1197,6 +1222,7 @@ syncPersonModeNotice();
 setInterval(() => {
   updateClock();
   renderWindow();
+  updateNAProofExportLabel();
   renderSpecialVolunteers();
   autoExportNAProofAtCutoff();
   ensureCutoffRoster();
