@@ -1,5 +1,5 @@
 const TEAM = window.PUBLIC_TEAM || [];
-const RETIRED_EMPLOYEE_CODES = new Set(["EMP014"]);
+const RETIRED_EMPLOYEE_CODES = new Set(["EMP001", "EMP014"]);
 const PEOPLE = TEAM.map(([code]) => code).filter((code) => !RETIRED_EMPLOYEE_CODES.has(code));
 const TEAM_ROLE = Object.fromEntries(TEAM.map(([code, , role = "basic"]) => [code, role]));
 const DISPLAY_NAME_OVERRIDES = { SIG001: "Aneesh Krishnan U" };
@@ -11,11 +11,11 @@ const sameRosterGroup = (a, b) => TEAM_ROLE[a] === TEAM_ROLE[b];
 const INACTIVE = new Set();
 const query = new URLSearchParams(location.search);
 const ADMIN_ACCOUNTS = [
-  { name: "Sanya Sachdeva", salt: "31b74546aab47d75", hash: "5e0ccc05" },
   { name: "Naveen Kumar M", salt: "ae2d3b7015a295d3", hash: "6fbf8792" },
   { name: "Simran Vyas", salt: "46a76ff7d30d761b", hash: "60d9627d" },
   { name: "ISHANT VARSHNEY", salt: "5e0e946905cafff1", hash: "e71a6024" },
-  { name: "Saravanan Natarajan", salt: "09289d69546f6c5d", hash: "c64fed11" }
+  { name: "Saravanan Natarajan", salt: "09289d69546f6c5d", hash: "c64fed11" },
+  { name: "Harish Kumar Thirumurugasakthivel", serverOnly: true }
 ];
 const STORAGE_KEY = query.get("storage") ? `weekend-roster-data-v4-${query.get("storage")}` : query.get("preview") ? `weekend-roster-data-v4-${query.get("preview")}` : "weekend-roster-data-v4";
 const ADMIN_SESSION_KEY = "weekend-roster-admin-session";
@@ -160,12 +160,21 @@ function adminCodeHash(code, salt) {
   }
   return hash.toString(16).padStart(8, "0");
 }
-function unlockAdmin() {
+async function unlockAdmin() {
   const name = $("adminName").value;
   const code = cleanCode($("adminCode").value);
   const account = adminAccount(name);
-  const hash = account && code ? adminCodeHash(code, account.salt) : "";
-  if (!account || hash !== account.hash) {
+  let verified = false;
+  try {
+    if (account && code && sharedMode) {
+      verified = (await window.RosterBackend.verifyAdmin(name, code)) === name;
+    } else if (account && code && !account.serverOnly) {
+      verified = adminCodeHash(code, account.salt) === account.hash;
+    }
+  } catch (error) {
+    console.error("Admin verification failed", error);
+  }
+  if (!verified) {
     $("adminAccessMessage").textContent = "Admin name or code is incorrect.";
     $("adminAccessMessage").className = "inline-message error";
     audit("ADMIN_UNLOCK_FAILED", name || "Unknown", "Invalid admin code attempt");

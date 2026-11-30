@@ -32,7 +32,7 @@ insert into public.team_members(employee_code,coverage_group) values
 ('SIG001','signature'),('SIG002','signature'),('SIG003','signature'),('SIG004','signature')
 on conflict(employee_code) do update set coverage_group=excluded.coverage_group;
 update public.team_members set active=false where employee_code in ('EMP012');
-update public.team_members set full_name='Sanya Sachdeva', coverage_group='basic', active=true where employee_code='EMP001';
+update public.team_members set full_name=null, coverage_group='basic', active=false where employee_code='EMP001';
 update public.team_members set full_name='Aarushi Garg', coverage_group='basic', active=true where employee_code='EMP002';
 update public.team_members set full_name='Anmol Singh', coverage_group='basic', active=true where employee_code='EMP003';
 update public.team_members set full_name='Charan Sai Kumar Reddy Gondesi', coverage_group='basic', active=true where employee_code='EMP004';
@@ -151,7 +151,6 @@ create table if not exists public.admin_access_codes (
 );
 
 insert into public.employee_access_codes(employee_code,salt,code_hash) values
-('EMP001','937e30481fa9342b','37b6014351673a87686a27853c296c5c31dc764771110be17648977bc6d3c20d'),
 ('EMP002','14132909fcf6e878','f78cf391401f62530a62f7c0b69848fd25b177b91fcdc5f08a6a0a6f110363f8'),
 ('EMP003','5ed410ced088f53b','f262b254d55239e9c6db3c2dca4dbf468954df3fa97c7b66810c1a11fe11c844'),
 ('EMP004','e9c3f41286ed06a1','151c1a082091307d5023515c83f99023bfc77a842ef67b2a54d22e9a2ee868a2'),
@@ -179,11 +178,11 @@ insert into public.employee_access_codes(employee_code,salt,code_hash) values
 on conflict(employee_code) do update set salt=excluded.salt,code_hash=excluded.code_hash,updated_at=now();
 
 insert into public.admin_access_codes(admin_name,salt,code_hash,active) values
-('Sanya Sachdeva','937e30481fa9342b','37b6014351673a87686a27853c296c5c31dc764771110be17648977bc6d3c20d',true),
 ('Naveen Kumar M','3e055927301a3291','8559a17859ce0f0ce6a26cc83c1e861d038ba1ba0c56cb93f16e530a808356bb',true),
 ('Simran Vyas','9d49f75e73fa556a','961f37ad94caf73e74ca24241745842b602cb4c0db88741ebcb337e655ef312e',true),
 ('ISHANT VARSHNEY','f2760464066b1a8b','b374b38461e3a1bd37497eafb14bc9d11235f8157a597729633f34b554c31af3',true),
-('Saravanan Natarajan','85ca53f6f23fd3da','0ff62b21a946980acf6f86e17e05f16bde7ed6d8b76888487731e0b298da487d',true)
+('Saravanan Natarajan','85ca53f6f23fd3da','0ff62b21a946980acf6f86e17e05f16bde7ed6d8b76888487731e0b298da487d',true),
+('Harish Kumar Thirumurugasakthivel','9dd676a49b66f766','74e40b465bf2a54b05522406874df335bfa8858f0209ce918abea6ee7047bf96',true)
 on conflict(admin_name) do update set salt=excluded.salt,code_hash=excluded.code_hash,active=excluded.active,updated_at=now();
 
 create or replace function public.is_admin() returns boolean language sql stable security definer set search_path=public as $$
@@ -220,6 +219,10 @@ declare member team_members;
 begin
   member:=verify_employee_access(p_employee_code,p_access_code);
   return member.full_name;
+end $$;
+create or replace function public.open_verify_admin_access(p_admin_name text,p_access_code text) returns text language plpgsql stable security definer set search_path=public as $$
+begin
+  return verify_admin_access(p_admin_name,p_access_code);
 end $$;
 create or replace function public.has_weekend_conflict(p_roster jsonb,p_code text,p_candidate date,p_excluded date default null) returns boolean language sql immutable as $$
   select exists(
@@ -619,7 +622,7 @@ alter table availability enable row level security; alter table submissions enab
 alter table swap_requests enable row level security; alter table special_weekend_volunteers enable row level security; alter table audit_log enable row level security; alter table employee_access_codes enable row level security; alter table admin_access_codes enable row level security;
 revoke all on all tables in schema public from anon,authenticated;
 grant execute on function my_profile(),request_identity_mapping(text,text),get_mapping_requests(),decide_identity_mapping(uuid,boolean),get_roster_state(),save_my_availability(text,text,text[]),save_roster(text,jsonb),finalize_roster(text),create_swap_request(jsonb),decide_colleague_swap_request(uuid,boolean),revoke_swap_request(uuid),decide_swap_request(uuid,boolean) to authenticated;
-grant execute on function open_get_roster_state(),open_verify_employee_access(text,text),open_save_availability(text,text,text,text[]),open_save_roster(text,jsonb,text,text),open_finalize_roster(text,text,text),open_create_swap_request(jsonb,text),open_decide_colleague_swap_request(uuid,text,text,boolean),open_revoke_swap_request(uuid,text,text),open_get_special_weekend_volunteers(text),open_save_special_weekend_volunteer(text,text,text,text[]) to anon,authenticated;
+grant execute on function open_get_roster_state(),open_verify_employee_access(text,text),open_verify_admin_access(text,text),open_save_availability(text,text,text,text[]),open_save_roster(text,jsonb,text,text),open_finalize_roster(text,text,text),open_create_swap_request(jsonb,text),open_decide_colleague_swap_request(uuid,text,text,boolean),open_revoke_swap_request(uuid,text,text),open_get_special_weekend_volunteers(text),open_save_special_weekend_volunteer(text,text,text,text[]) to anon,authenticated;
 
 -- Bootstrap the first administrator after their first Google login using the auth user UUID:
 -- update profiles set role='admin' where user_id='<auth-user-uuid>';

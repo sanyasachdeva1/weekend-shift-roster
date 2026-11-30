@@ -12,7 +12,7 @@ const HEADERS = {
   Authorization: `Bearer ${CONFIG.supabaseAnonKey}`,
   "Content-Type": "application/json"
 };
-const RETIRED = new Set(["EMP014"]);
+const RETIRED = new Set(["EMP001", "EMP014"]);
 const HISTORICAL_ROSTERS = globalThis.HISTORICAL_ROSTERS || {};
 
 const rpc = async (name, body = {}) => {

@@ -27,7 +27,7 @@ assert.equal(alternating.targetLoad.EMP007, 2);
 
 const julyReference = context.HISTORICAL_ROSTERS["2026-07"];
 const fromJulyReference = generate({ people, monthDate: new Date(2026, 7, 1), availability: {}, submissions: {}, rosters: { "2026-07": julyReference } });
-assert.equal(fromJulyReference.targetLoad.EMP001, 1, "Sanya worked twice in July, so August target should be one shift");
+assert.equal(fromJulyReference.targetLoad.EMP001, 1, "EMP001 worked twice in July, so August target should be one shift");
 
 for (const row of alternating.assignments) assert.equal(new Set(row.assigned).size, row.assigned.length);
 for (const code of people) assert.ok(alternating.monthlyLoad[code] >= 1, `${code} must receive monthly coverage`);

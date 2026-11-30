@@ -3,6 +3,7 @@
   const monthOf = (date) => keyOf(date).slice(0, 7);
   const parse = (key) => new Date(`${key}T12:00:00`);
   const DIFFERENT_TEAM_SIGNATURE = "Different team";
+  const MONTHLY_ASSIGNMENT_CONSTRAINTS = {};
   function weekendDatesForMonth(monthDate) {
     const dates = [];
     const days = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0).getDate();
@@ -50,13 +51,17 @@
       return dayTypes.length === 2 && dayTypes[0] === dayTypes[1];
     }).length;
   }
-  function hardValid(assignments, people, maxMonthlyLoad) {
+  function hardValid(assignments, people, maxMonthlyLoad, assignmentConstraints = {}) {
     for (const row of assignments) {
       if (new Set(row.assigned).size !== row.assigned.length) return false;
     }
     for (const code of people) {
       const rows = assignments.filter((row) => row.assigned.includes(code));
-      if (rows.length > maxMonthlyLoad) return false;
+      const constrainedMaximum = Math.min(maxMonthlyLoad, assignmentConstraints[code]?.maxMonthlyLoad ?? maxMonthlyLoad);
+      if (rows.length > constrainedMaximum) return false;
+      for (const fixedDate of assignmentConstraints[code]?.fixedDates || []) {
+        if (!assignments.some((row) => row.date === fixedDate && row.assigned.includes(code))) return false;
+      }
       for (const row of rows) if (hasScheduleConflict(assignments, code, row.date, row.date)) return false;
     }
     return true;
@@ -64,8 +69,8 @@
   function countPreviousTwoShiftRepeats(assignments, people, previousLoad) {
     return people.filter((code) => previousLoad[code] >= 2 && assignments.filter((row) => row.assigned.includes(code)).length > 1).length;
   }
-  function comfortScore(assignments, people, availability, previousLoad, maxMonthlyLoad) {
-    if (!hardValid(assignments, people, maxMonthlyLoad)) return Number.POSITIVE_INFINITY;
+  function comfortScore(assignments, people, availability, previousLoad, maxMonthlyLoad, assignmentConstraints) {
+    if (!hardValid(assignments, people, maxMonthlyLoad, assignmentConstraints)) return Number.POSITIVE_INFINITY;
     const overrideCount = assignments.reduce((sum, row) => sum + row.assigned.filter((code) => isNA(availability, code, row.date)).length, 0);
     return overrideCount * 1000000
       + countPreviousTwoShiftRepeats(assignments, people, previousLoad) * 10000
@@ -84,9 +89,9 @@
     }
     return warnings;
   }
-  function optimizeComfort({ assignments, people, availability, submissions, month, previousLoad, maxMonthlyLoad = 2, beamWidth = 80, maxDepth = 8 }) {
+  function optimizeComfort({ assignments, people, availability, submissions, month, previousLoad, assignmentConstraints, maxMonthlyLoad = 2, beamWidth = 80, maxDepth = 8 }) {
     const start = cloneAssignments(assignments);
-    let best = start, bestScore = comfortScore(start, people, availability, previousLoad, maxMonthlyLoad);
+    let best = start, bestScore = comfortScore(start, people, availability, previousLoad, maxMonthlyLoad, assignmentConstraints);
     let frontier = [{ assignments: start, score: bestScore, key: JSON.stringify(start.map((row) => row.assigned)) }];
     const seen = new Set(frontier.map((item) => item.key));
     for (let depth = 0; depth < maxDepth; depth += 1) {
@@ -103,7 +108,7 @@
             const key = JSON.stringify(candidate.map((row) => row.assigned));
             if (seen.has(key)) continue;
             seen.add(key);
-            const score = comfortScore(candidate, people, availability, previousLoad, maxMonthlyLoad);
+            const score = comfortScore(candidate, people, availability, previousLoad, maxMonthlyLoad, assignmentConstraints);
             if (!Number.isFinite(score)) continue;
             next.push({ assignments: candidate, score, key });
             if (score < bestScore) { best = candidate; bestScore = score; }
@@ -118,21 +123,35 @@
     return { assignments: optimized, warnings };
   }
 
-  function generateGroup({ people, monthDate, availability, submissions, rosters, requiredForDate, maxMonthlyLoad = 2 }) {
+  function generateGroup({ people, monthDate, availability, submissions, rosters, requiredForDate, assignmentConstraints = {}, maxMonthlyLoad = 2 }) {
     const month = monthOf(monthDate);
     const previousMonth = monthOf(new Date(monthDate.getFullYear(), monthDate.getMonth() - 1, 1));
     const previousRoster = rosters[previousMonth];
     const previousLoad = Object.fromEntries(people.map((code) => [code, (previousRoster?.assignments || []).filter((row) => row.assigned.includes(code)).length]));
-    const targetLoad = Object.fromEntries(people.map((code) => [code, previousLoad[code] >= 2 ? 1 : 2]));
+    const personMaximum = (code) => Math.min(maxMonthlyLoad, assignmentConstraints[code]?.maxMonthlyLoad ?? maxMonthlyLoad);
+    const targetLoad = Object.fromEntries(people.map((code) => [code, Math.min(previousLoad[code] >= 2 ? 1 : 2, personMaximum(code))]));
     const monthlyLoad = Object.fromEntries(people.map((code) => [code, 0]));
-    const assignments = [], warnings = [];
+    const assignments = [], warnings = [], constraintWarnings = [];
     const days = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0).getDate();
     for (let day = 1; day <= days; day += 1) {
       const date = new Date(monthDate.getFullYear(), monthDate.getMonth(), day);
       if (![0, 6].includes(date.getDay())) continue;
       assignments.push({ date: keyOf(date), required: requiredForDate(date), assigned: [], overrides: [] });
     }
-    const canReceiveMore = (code) => monthlyLoad[code] < maxMonthlyLoad;
+    for (const code of people) {
+      const fixedDates = (assignmentConstraints[code]?.fixedDates || []).slice().sort();
+      for (const fixedDate of fixedDates) {
+        const row = assignments.find((item) => item.date === fixedDate);
+        if (!row) { constraintWarnings.push(`${code}: fixed assignment ${fixedDate} is not a weekend in ${month}`); continue; }
+        if (monthlyLoad[code] >= personMaximum(code)) { constraintWarnings.push(`${code}: fixed assignments exceed the monthly maximum`); continue; }
+        if (row.assigned.length >= row.required) { constraintWarnings.push(`${code}: no room for fixed assignment on ${fixedDate}`); continue; }
+        if (hasScheduleConflict(assignments, code, fixedDate)) { constraintWarnings.push(`${code}: fixed assignment ${fixedDate} conflicts with another fixed assignment`); continue; }
+        row.assigned.push(code);
+        monthlyLoad[code] += 1;
+      }
+    }
+
+    const canReceiveMore = (code) => monthlyLoad[code] < personMaximum(code);
     const isBelowTarget = (code) => monthlyLoad[code] < targetLoad[code];
     const assignedDayTypes = (code) => new Set(assignments
       .filter((row) => row.assigned.includes(code))
@@ -152,6 +171,7 @@
         || a.localeCompare(b);
     });
     for (const code of coverageOrder) {
+      if (monthlyLoad[code] >= 1) continue;
       let choices = assignments.filter((row) => canReceiveMore(code) && row.assigned.length < row.required && !availability[code]?.[month]?.[row.date] && !hasScheduleConflict(assignments, code, row.date));
       let overridden = false;
       if (!choices.length) { choices = assignments.filter((row) => canReceiveMore(code) && row.assigned.length < row.required && !hasScheduleConflict(assignments, code, row.date)); overridden = true; }
@@ -198,16 +218,17 @@
       if (row.overrides.length) warnings.push(`${row.date}: ${row.overrides.map((item) => item.name).join(", ")} assigned by availability override`);
       if (row.assigned.length < row.required) warnings.push(`${row.date}: short ${row.required - row.assigned.length}`);
     }
-    const optimized = optimizeComfort({ assignments, people, availability, submissions, month, previousLoad, maxMonthlyLoad });
-    return { assignments: optimized.assignments, warnings: optimized.warnings, previousLoad, targetLoad, monthlyLoad };
+    const optimized = optimizeComfort({ assignments, people, availability, submissions, month, previousLoad, assignmentConstraints, maxMonthlyLoad });
+    return { assignments: optimized.assignments, warnings: [...constraintWarnings, ...optimized.warnings], previousLoad, targetLoad, monthlyLoad };
   }
-  function generate({ people, monthDate, availability, submissions, rosters, signaturePeople = [], signatureWorkingDates = {} }) {
+  function generate({ people, monthDate, availability, submissions, rosters, signaturePeople = [], signatureWorkingDates = {}, assignmentConstraints = MONTHLY_ASSIGNMENT_CONSTRAINTS }) {
+    const month = monthOf(monthDate);
+    const monthConstraints = assignmentConstraints?.[month] || {};
     const signatureSet = new Set(signaturePeople);
     const basicPeople = people.filter((code) => !signatureSet.has(code));
-    if (!signaturePeople.length) return generateGroup({ people, monthDate, availability, submissions, rosters, requiredForDate: (date) => date.getDay() === 6 ? 4 : 3, maxMonthlyLoad: 2 });
+    if (!signaturePeople.length) return generateGroup({ people, monthDate, availability, submissions, rosters, requiredForDate: (date) => date.getDay() === 6 ? 4 : 3, assignmentConstraints: monthConstraints, maxMonthlyLoad: 2 });
 
-    const basic = generateGroup({ people: basicPeople, monthDate, availability, submissions, rosters, requiredForDate: (date) => date.getDay() === 6 ? 4 : 3, maxMonthlyLoad: 2 });
-    const month = monthOf(monthDate);
+    const basic = generateGroup({ people: basicPeople, monthDate, availability, submissions, rosters, requiredForDate: (date) => date.getDay() === 6 ? 4 : 3, assignmentConstraints: monthConstraints, maxMonthlyLoad: 2 });
     const previousMonth = monthOf(new Date(monthDate.getFullYear(), monthDate.getMonth() - 1, 1));
     const previousRoster = rosters[previousMonth];
     const signaturePreviousLoad = Object.fromEntries(signaturePeople.map((code) => [code, (previousRoster?.assignments || []).filter((row) => row.assigned.includes(code)).length]));
